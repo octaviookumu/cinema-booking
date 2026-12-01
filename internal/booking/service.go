@@ -1,8 +1,7 @@
 package booking
 
 type Service struct {
-	// dependency injection of the store
-	store BookingStore
+	store BookingStore // dependency injection of the store
 }
 
 func NewService(store BookingStore) *Service {
