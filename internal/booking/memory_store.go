@@ -1,12 +1,11 @@
 package booking
 
-type MemoryStore struct{
-	bookings map[string]Booking // map seat to booking, seat to a booking struct "A2" -> booking
-	// Go maps are not concurrency safe
+type MemoryStore struct {
+	bookings map[string]Booking // map seat to booking struct, "A2" -> booking
 }
 
 // constructor
-func NewMemoryStore() *MemoryStore{
+func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		bookings: map[string]Booking{},
 	}
@@ -17,7 +16,7 @@ func NewMemoryStore() *MemoryStore{
 // save the booking if the seat is free
 
 // this method is not thread safe, but we'll fix that in the next step
-func (s *MemoryStore) Book(b Booking) error{
+func (s *MemoryStore) Book(b Booking) error {
 	if _, exists := s.bookings[b.SeatID]; exists {
 		return ErrSeatAlreadyBooked
 	}
@@ -27,7 +26,7 @@ func (s *MemoryStore) Book(b Booking) error{
 }
 
 // list all bookings for a given movie
-func (s *MemoryStore) ListBookings(movieId string) []Booking{
+func (s *MemoryStore) ListBookings(movieId string) []Booking {
 	var result []Booking
 
 	// loop through all bookings and filter by movie ID
