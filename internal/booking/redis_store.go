@@ -46,29 +46,6 @@ func (s *RedisStore) Book(b Booking) error {
 	return nil
 }
 
-func (s *RedisStore) ListBookings(movieId string) []Booking {
-	pattern := fmt.Sprintf("seat:%s:*", movieId) // pattern to match all seats for the given movie
-	var sessions []Booking
-
-	ctx := context.Background()
-
-	// scan for keys matching the pattern and fetch their values
-	iter := s.rdb.Scan(ctx, 0, pattern, 0).Iterator()
-	for iter.Next(ctx) {
-		val, err := s.rdb.Get(ctx, iter.Val()).Result()
-		if err != nil {
-			continue
-		}
-		session, err := parseSession(val)
-		if err != nil {
-			continue
-		}
-		sessions = append(sessions, session) // append the session to the result list
-	}
-
-	return sessions
-}
-
 // bulk of redis implementation
 func (s *RedisStore) hold(b Booking) (Booking, error) {
 	id := uuid.New().String()
@@ -79,11 +56,11 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 	b.ID = id
 	val, _ := json.Marshal(b)
 
-	// hold (acquire seat) code
-	// SET seat:{movieID}:{seatID} {session_json} NX EX 420
-	// NX = only set if the key does not exist (this is the lock)
-	// EX 420 = auto expire after x minutes (the hold timeout)
+	// hold (acquire seat) code. later read by ListBookings()
 	// key - seat:{movieID}:{seatID}, val - session JSON
+	// stores the booking’s JSON (val) under the seat key,
+	// such as: seat:screen-1:A1 → {"ID":"...","MovieID":"screen-1","SeatID":"A1",...}
+	// prevents two users from holding the same seat at once
 	res := s.rdb.SetArgs(ctx, key, val, redis.SetArgs{
 		Mode: "NX", // set if not exists
 		TTL:  defaultHoldTTL,
@@ -95,6 +72,8 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 	}
 
 	// create an entry for a session
+	// stores the seat key as the value under a session key, such as
+	// session:booking-123 → seat:screen-1:A1
 	s.rdb.Set(ctx, SessionKey(id), key, defaultHoldTTL)
 
 	return Booking{
@@ -107,6 +86,38 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 	}, nil
 }
 
+// e.g bookings := store.ListBookings("screen-1")
+func (s *RedisStore) ListBookings(movieId string) []Booking {
+	pattern := fmt.Sprintf("seat:%s:*", movieId) // pattern to match all seats for the given movie (seat:screen-1:*)
+	var sessions []Booking
+
+	ctx := context.Background()
+
+	// scan for keys matching the pattern and fetch their values
+	// Scan returns results in batches, the iterator lets the code process them one at a time.
+	// For movie screen-1, it looks for keys like seat:screen-1:A1
+	iter := s.rdb.Scan(ctx, 0, pattern, 0).Iterator()
+	for iter.Next(ctx) {
+
+		// iter.Val() is the current key. Get retrieves the value stored at that key.
+		// In hold, that value was created by json.Marshal(b), so it should be JSON representing a booking
+		val, err := s.rdb.Get(ctx, iter.Val()).Result()
+		if err != nil {
+			continue
+		}
+
+		session, err := parseSession(val)
+		if err != nil {
+			continue
+		}
+
+		sessions = append(sessions, session) // append the session to the result list
+	}
+
+	return sessions
+}
+
+// converts a Redis value from JSON text back into a Go Booking
 func parseSession(val string) (Booking, error) {
 	var data Booking
 	if err := json.Unmarshal([]byte(val), &data); err != nil {

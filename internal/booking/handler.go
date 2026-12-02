@@ -14,7 +14,7 @@ func NewHandler(svc *Service) *handler{
 }
 
 func (h *handler) ListSeats(w http.ResponseWriter, r *http.Request){
-	movieId := r.PathValue("movieId")
+	movieId := r.PathValue("movieId") // gets id from path variable
 	bookings := h.svc.ListBookings(movieId)
 
 	seats := make([]seatInfo, 0, len(bookings))
