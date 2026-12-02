@@ -14,11 +14,6 @@ func NewConcurrentStore() *ConcurrentStore {
 	}
 }
 
-// check whether a seat is already booked
-// prevent duplicate booking
-// save the booking if the seat is free
-
-// this method is not thread safe, but we'll fix that in the next step
 func (s *ConcurrentStore) Book(b Booking) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
