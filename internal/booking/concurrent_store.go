@@ -2,14 +2,13 @@ package booking
 
 import "sync"
 
-type ConcurrentStore struct{
+type ConcurrentStore struct {
 	bookings map[string]Booking // map seat to booking, seat to a booking struct "A2" -> booking
-	// Go maps are not concurrency safe
-	sync.RWMutex
+	mu sync.RWMutex
 }
 
 // constructor
-func NewConcurrentStore() *ConcurrentStore{
+func NewConcurrentStore() *ConcurrentStore {
 	return &ConcurrentStore{
 		bookings: map[string]Booking{},
 	}
@@ -20,9 +19,9 @@ func NewConcurrentStore() *ConcurrentStore{
 // save the booking if the seat is free
 
 // this method is not thread safe, but we'll fix that in the next step
-func (s *ConcurrentStore) Book(b Booking) error{
-	s.Lock()
-	defer s.Unlock()
+func (s *ConcurrentStore) Book(b Booking) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	if _, exists := s.bookings[b.SeatID]; exists {
 		return ErrSeatAlreadyBooked
@@ -33,9 +32,9 @@ func (s *ConcurrentStore) Book(b Booking) error{
 }
 
 // list all bookings for a given movie
-func (s *ConcurrentStore) ListBookings(movieId string) []Booking{
-	s.RLock()
-	defer s.RUnlock()
+func (s *ConcurrentStore) ListBookings(movieId string) []Booking {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 
 	var result []Booking
 

@@ -24,7 +24,7 @@ func TestConcurrentBooking_ExactlyOneWins(t *testing.T) {
 
 	wg.Add(numGoroutines) // tell the wait group how many goroutines to expect
 
-	// start one goroutine per attempt
+	// start one goroutine per attempt. A goroutine is a lightweight task that Go can run concurrently with other tasks.
 	for i := range numGoroutines {
 
 		// Each goroutine tries to book the same seat, A1, for a unique user ID
