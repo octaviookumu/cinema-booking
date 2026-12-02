@@ -11,6 +11,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// Redis is single-threaded, so two simultaneous requests are serialised. One caller wins. No races
+
 const defaultHoldTTL = 2 * time.Minute
 
 // RedisStore implements session-based seat booking backed by Redis.
@@ -19,21 +21,21 @@ const defaultHoldTTL = 2 * time.Minute
 //
 //	seat:{movieID}:{seatID}   → session JSON (TTL = held, no TTL = confirmed)
 //	session:{sessionID}       → seat key     (reverse lookup)
-type RedisStore struct{
+type RedisStore struct {
 	rdb *redis.Client
 }
 
-func NewRedisStore(rdb *redis.Client) *RedisStore{
+func NewRedisStore(rdb *redis.Client) *RedisStore {
 	return &RedisStore{rdb: rdb}
 }
 
 // sessionKey builds the reverse-lookup key for a session.
 // will use this to fetch the session on redis
-func SessionKey(id string) string{
+func SessionKey(id string) string {
 	return fmt.Sprintf("session:%s", id)
 }
 
-func (s *RedisStore) Book(b Booking) error{
+func (s *RedisStore) Book(b Booking) error {
 	session, err := s.hold(b)
 	if err != nil {
 		return err
@@ -44,7 +46,7 @@ func (s *RedisStore) Book(b Booking) error{
 	return nil
 }
 
-func(s *RedisStore) ListBookings(movieId string) []Booking{
+func (s *RedisStore) ListBookings(movieId string) []Booking {
 	pattern := fmt.Sprintf("seat:%s:*", movieId) // pattern to match all seats for the given movie
 	var sessions []Booking
 
@@ -67,7 +69,8 @@ func(s *RedisStore) ListBookings(movieId string) []Booking{
 	return sessions
 }
 
-func (s *RedisStore) hold(b Booking) (Booking, error){
+// bulk of redis implementation
+func (s *RedisStore) hold(b Booking) (Booking, error) {
 	id := uuid.New().String()
 	now := time.Now()
 	ctx := context.Background()
@@ -76,10 +79,14 @@ func (s *RedisStore) hold(b Booking) (Booking, error){
 	b.ID = id
 	val, _ := json.Marshal(b)
 
-
+	// hold (acquire seat) code
+	// SET seat:{movieID}:{seatID} {session_json} NX EX 420
+	// NX = only set if the key does not exist (this is the lock)
+	// EX 420 = auto expire after x minutes (the hold timeout)
+	// key - seat:{movieID}:{seatID}, val - session JSON
 	res := s.rdb.SetArgs(ctx, key, val, redis.SetArgs{
 		Mode: "NX", // set if not exists
-		TTL: defaultHoldTTL,
+		TTL:  defaultHoldTTL,
 	})
 
 	ok := res.Val() == "OK"
@@ -91,27 +98,25 @@ func (s *RedisStore) hold(b Booking) (Booking, error){
 	s.rdb.Set(ctx, SessionKey(id), key, defaultHoldTTL)
 
 	return Booking{
-		ID: id,
-		MovieID: b.MovieID,
-		SeatID: b.SeatID,
-		UserID: b.UserID,
-		Status: "held",
+		ID:        id,
+		MovieID:   b.MovieID,
+		SeatID:    b.SeatID,
+		UserID:    b.UserID,
+		Status:    "held",
 		ExpiresAt: now.Add(defaultHoldTTL),
 	}, nil
 }
 
-func parseSession(val string) (Booking, error){
+func parseSession(val string) (Booking, error) {
 	var data Booking
 	if err := json.Unmarshal([]byte(val), &data); err != nil {
 		return Booking{}, err
 	}
 	return Booking{
-		ID: data.ID,
+		ID:      data.ID,
 		MovieID: data.MovieID,
-		SeatID: data.SeatID,
-		UserID: data.UserID,
-		Status: data.Status,
+		SeatID:  data.SeatID,
+		UserID:  data.UserID,
+		Status:  data.Status,
 	}, nil
 }
-
-

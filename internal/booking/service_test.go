@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cinema-seat-booking/internal/adapters/redis"
+	"github.com/octaviookumu/cinema-seat-booking/internal/adapters/redis"
 
 	"github.com/google/uuid"
 )
