@@ -1,6 +1,7 @@
 package booking
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -23,6 +24,8 @@ type Booking struct {
 type BookingStore interface {
 	Book(b Booking) (Booking, error)
 	ListBookings(movieID string) []Booking
+	ConfirmSession(ctx context.Context, sessionID string, userID string) (Booking, error)
+	ReleaseSession(ctx context.Context, sessionID string, userID string) error
 }
 
 type HoldRequest struct {
@@ -31,7 +34,20 @@ type HoldRequest struct {
 
 type HoldResponse struct {
 	SessionID string `json:"session_id"`
-	MovieID   string `json:"movieID"`
+	MovieID   string `json:"movie_id"`
 	SeatID    string `json:"seat_id"`
 	ExpiresAt string `json:"expires_at"`
+}
+
+type HoldSeatRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type SessionResponse struct {
+	SessionID string `json:"session_id"`
+	MovieID   string `json:"movie_id"`
+	SeatID    string `json:"seat_id"`
+	UserID    string `json:"user_id"`
+	Status    string `json:"status"`
+	ExpiresAt string `json:"expires_at,omitempty"`
 }

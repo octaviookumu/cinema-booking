@@ -100,7 +100,7 @@
 
       .screen-area {
         flex: 1;
-        min-width: 300px;
+        width: 100%;
       }
 
       .screen-label {
@@ -208,6 +208,7 @@
 
       .checkout {
         width: 280px;
+        margin: auto;
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 8px;

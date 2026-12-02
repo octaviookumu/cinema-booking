@@ -68,7 +68,7 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 	// create an entry for a session
 	// stores the seat key as the value under a session key, such as
 	// session:booking-123 → seat:screen-1:A1
-	s.rdb.Set(ctx, SessionKey(id), key, defaultHoldTTL)
+	s.rdb.Set(ctx, sessionKey(id), key, defaultHoldTTL)
 
 	return Booking{
 		ID:        id,
@@ -82,13 +82,13 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 
 // sessionKey builds the reverse-lookup key for a session.
 // will use this to fetch the session on redis
-func SessionKey(id string) string {
+func sessionKey(id string) string {
 	return fmt.Sprintf("session:%s", id)
 }
 
 // e.g bookings := store.ListBookings("screen-1")
-func (s *RedisStore) ListBookings(movieId string) []Booking {
-	pattern := fmt.Sprintf("seat:%s:*", movieId) // pattern to match all seats for the given movie (seat:screen-1:*)
+func (s *RedisStore) ListBookings(movieID string) []Booking {
+	pattern := fmt.Sprintf("seat:%s:*", movieID) // pattern to match all seats for the given movie (seat:screen-1:*)
 	var sessions []Booking
 
 	ctx := context.Background()
@@ -130,4 +130,82 @@ func parseSession(val string) (Booking, error) {
 		UserID:  data.UserID,
 		Status:  data.Status,
 	}, nil
+}
+
+// converts a held session into a permanent booking
+// removes the TTL (PERSIST) so the key never expires
+func (s *RedisStore) ConfirmSession(ctx context.Context, sessionID string, userID string) (Booking, error) {
+
+	session, seatKey, err := s.getSession(ctx, sessionID, userID)
+	if err != nil {
+		return Booking{}, err
+	}
+
+	s.rdb.Persist(ctx, seatKey)
+	s.rdb.Persist(ctx, sessionKey(sessionID))
+
+	session.Status = "confirmed"
+
+	data := Booking{
+		ID:      session.ID,
+		MovieID: session.MovieID,
+		SeatID:  session.SeatID,
+		UserID:  session.UserID,
+		Status:  session.Status,
+	}
+
+	updated, err := json.Marshal(data) // encode back to JSON
+	if err != nil {
+		return Booking{}, err
+	}
+
+	// TTL of 0 means the confirmed booking won't expire.
+	if err := s.rdb.Set(ctx, seatKey, updated, 0).Err(); err != nil {
+		return Booking{}, err
+	}
+
+	// session lookup is no longer needed after confirmation. (Not sure, might add later)
+	// if err := s.rdb.Del(ctx, sessionKey(sessionID)).Err(); err != nil {
+	// 	return Booking{}, err
+	// }
+
+	return session, nil
+}
+
+func (s *RedisStore) getSession(ctx context.Context, sessionID string, userID string) (Booking, string, error) {
+
+	// find the seat key associated with this session.
+	seatKey, err := s.rdb.Get(ctx, sessionKey(sessionID)).Result()
+
+	if err != nil {
+		return Booking{}, "", err
+	}
+
+	// read and decode the booking stored under that seat key.
+	val, err := s.rdb.Get(ctx, seatKey).Result()
+	if err != nil {
+		return Booking{}, "", err
+	}
+
+	session, err := parseSession(val)
+	if err != nil {
+		return Booking{}, "", err
+	}
+
+	return session, seatKey, err
+}
+
+// delete seatKey — the key holding the seat’s booking JSON.
+// delete sessionKey(sessionID) — the key mapping this session ID to that seat key
+func (s *RedisStore) ReleaseSession(ctx context.Context, sessionID string, userID string) error {
+	_, seatKey, err := s.getSession(ctx, sessionID, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.rdb.Del(ctx, seatKey, sessionKey(sessionID)).Err(); err != nil {
+		return err
+	}
+
+	return nil
 }

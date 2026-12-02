@@ -18,9 +18,10 @@ func NewHandler(svc *Service) *Handler {
 }
 
 type seatInfo struct {
-	SeatID string `json:"seat_id"`
-	UserID string `json:"user_id"`
-	Booked bool   `json:"booked"`
+	SeatID    string `json:"seat_id"`
+	UserID    string `json:"user_id"`
+	Booked    bool   `json:"booked"`
+	Confirmed bool   `json:"confirmed"`
 }
 
 func (h *Handler) ListSeats(w http.ResponseWriter, r *http.Request) {
@@ -30,9 +31,10 @@ func (h *Handler) ListSeats(w http.ResponseWriter, r *http.Request) {
 	seats := make([]seatInfo, 0, len(bookings))
 	for _, b := range bookings {
 		seats = append(seats, seatInfo{
-			SeatID: b.SeatID,
-			UserID: b.UserID,
-			Booked: true,
+			SeatID:    b.SeatID,
+			UserID:    b.UserID,
+			Booked:    true,
+			Confirmed: b.Status == "confirmed",
 		})
 	}
 	utils.WriteJSON(w, http.StatusOK, seats)
@@ -66,4 +68,56 @@ func (h *Handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
 		SessionID: session.ID,
 		ExpiresAt: session.ExpiresAt.Format(time.RFC3339),
 	})
+}
+
+func (h *Handler) ConfirmSession(w http.ResponseWriter, r *http.Request) {
+	sessionID := r.PathValue("sessionID")
+
+	var req HoldSeatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Println(err)
+		return
+	}
+
+	if req.UserID == "" {
+		utils.Error(w, "user id is required", http.StatusBadRequest)
+		return
+	}
+
+	session, err := h.svc.ConfirmSession(r.Context(), sessionID, req.UserID)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	utils.WriteJSON(w, http.StatusOK, SessionResponse{
+		SessionID: session.ID,
+		MovieID:   session.MovieID,
+		SeatID:    session.SeatID,
+		UserID:    req.UserID,
+		Status:    session.Status,
+	})
+}
+
+func (h *Handler) ReleaseSession(w http.ResponseWriter, r *http.Request) {
+	sessionID := r.PathValue("sessionID")
+
+	var req HoldSeatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Println(err)
+		return
+	}
+
+	if req.UserID == "" {
+		utils.Error(w, "user id is required", http.StatusBadRequest)
+		return
+	}
+
+	err := h.svc.ReleaseSession(r.Context(), sessionID, req.UserID)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -27,7 +27,7 @@ func (s *ConcurrentStore) Book(b Booking) error {
 }
 
 // list all bookings for a given movie
-func (s *ConcurrentStore) ListBookings(movieId string) []Booking {
+func (s *ConcurrentStore) ListBookings(movieID string) []Booking {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -35,7 +35,7 @@ func (s *ConcurrentStore) ListBookings(movieId string) []Booking {
 
 	// loop through all bookings and filter by movie ID
 	for _, booking := range s.bookings {
-		if booking.MovieID == movieId {
+		if booking.MovieID == movieID {
 			result = append(result, booking)
 		}
 	}
