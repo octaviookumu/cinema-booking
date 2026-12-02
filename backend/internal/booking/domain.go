@@ -8,6 +8,8 @@ import (
 
 var (
 	ErrSeatAlreadyBooked = errors.New("seat is already taken")
+	ErrSessionNotFound   = errors.New("session not found or expired")
+	ErrNotSessionOwner   = errors.New("session belongs to another user")
 )
 
 // Booking represents a confirmed seat reservation.

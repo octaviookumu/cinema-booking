@@ -3,6 +3,7 @@ package booking
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -176,14 +177,19 @@ func (s *RedisStore) getSession(ctx context.Context, sessionID string, userID st
 
 	// find the seat key associated with this session.
 	seatKey, err := s.rdb.Get(ctx, sessionKey(sessionID)).Result()
-
 	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return Booking{}, "", ErrSessionNotFound
+		}
 		return Booking{}, "", err
 	}
 
 	// read and decode the booking stored under that seat key.
 	val, err := s.rdb.Get(ctx, seatKey).Result()
 	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return Booking{}, "", ErrSessionNotFound
+		}
 		return Booking{}, "", err
 	}
 
@@ -191,8 +197,10 @@ func (s *RedisStore) getSession(ctx context.Context, sessionID string, userID st
 	if err != nil {
 		return Booking{}, "", err
 	}
-
-	return session, seatKey, err
+	if session.UserID != userID {
+		return Booking{}, "", ErrNotSessionOwner
+	}
+	return session, seatKey, nil
 }
 
 // delete seatKey — the key holding the seat’s booking JSON.

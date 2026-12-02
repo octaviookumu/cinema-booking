@@ -2,6 +2,7 @@ package booking
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -46,7 +47,7 @@ func (h *Handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
 
 	var req HoldRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Println(err)
+		utils.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
@@ -58,7 +59,7 @@ func (h *Handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
 
 	session, err := h.svc.Book(data)
 	if err != nil {
-		log.Println(err)
+		writeBookingError(w, err)
 		return
 	}
 
@@ -120,4 +121,18 @@ func (h *Handler) ReleaseSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeBookingError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrSeatAlreadyBooked):
+		utils.Error(w, err.Error(), http.StatusConflict)
+	case errors.Is(err, ErrSessionNotFound):
+		utils.Error(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, ErrNotSessionOwner):
+		utils.Error(w, err.Error(), http.StatusForbidden)
+	default:
+		log.Println(err) // keep internals out of the response
+		utils.Error(w, "internal error", http.StatusInternalServerError)
+	}
 }
