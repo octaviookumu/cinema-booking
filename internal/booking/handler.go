@@ -1,19 +1,20 @@
 package booking
 
 import (
-	"github.com/octaviookumu/cinema-seat-booking/internal/utils"
 	"net/http"
+
+	"github.com/octaviookumu/cinema-seat-booking/internal/utils"
 )
 
-type handler struct{
+type handler struct {
 	svc *Service
 }
 
-func NewHandler(svc *Service) *handler{
-	return &handler{svc}	
+func NewHandler(svc *Service) *handler {
+	return &handler{svc}
 }
 
-func (h *handler) ListSeats(w http.ResponseWriter, r *http.Request){
+func (h *handler) ListSeats(w http.ResponseWriter, r *http.Request) {
 	movieId := r.PathValue("movieId") // gets id from path variable
 	bookings := h.svc.ListBookings(movieId)
 
