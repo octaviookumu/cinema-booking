@@ -1,12 +1,12 @@
 package main
 
 import (
-	"cinema-seat-booking/internal/booking"
+	"github.com/octaviookumu/cinema-seat-booking/internal/booking"
 	"log"
 	"net/http"
 
-	"cinema-seat-booking/internal/adapters/redis"
-	"cinema-seat-booking/internal/utils"
+	"github.com/octaviookumu/cinema-seat-booking/internal/adapters/redis"
+	"github.com/octaviookumu/cinema-seat-booking/internal/utils"
 )
 
 func main() {

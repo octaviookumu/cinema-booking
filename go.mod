@@ -1,4 +1,4 @@
-module cinema-seat-booking
+module github.com/octaviookumu/cinema-seat-booking
 
 go 1.26.3
 

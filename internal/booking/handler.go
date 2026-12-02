@@ -1,7 +1,7 @@
 package booking
 
 import (
-	"cinema-seat-booking/internal/utils"
+	"github.com/octaviookumu/cinema-seat-booking/internal/utils"
 	"net/http"
 )
 
