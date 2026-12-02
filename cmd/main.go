@@ -19,7 +19,8 @@ func main() {
 
 	mux.HandleFunc("GET /movies", movie.ListMovies)
 	mux.Handle("GET /", http.FileServer(http.Dir("static")))
-	mux.HandleFunc("GET /movies/{movieId}/seats", bookingHandler.ListSeats)
+	mux.HandleFunc("GET /movies/{movieID}/seats", bookingHandler.ListSeats)
+	mux.HandleFunc("POST /movies/{movieID}/seats/{seatID}/hold", bookingHandler.HoldSeat)
 
 	if err := http.ListenAndServe(":8080", mux); err != nil {
 		log.Fatal(err)

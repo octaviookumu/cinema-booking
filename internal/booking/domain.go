@@ -21,6 +21,17 @@ type Booking struct {
 
 // the interface we'll use dependency injection for. Will create multiple implementations of the same store
 type BookingStore interface {
-	Book(b Booking) error
+	Book(b Booking) (Booking, error)
 	ListBookings(movieID string) []Booking
+}
+
+type HoldRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type HoldResponse struct {
+	SessionID string `json:"session_id"`
+	MovieID   string `json:"movieID"`
+	SeatID    string `json:"seat_id"`
+	ExpiresAt string `json:"expires_at"`
 }

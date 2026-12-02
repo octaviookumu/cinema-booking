@@ -1,22 +1,31 @@
 package booking
 
 import (
+	"encoding/json"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/octaviookumu/cinema-seat-booking/internal/utils"
 )
 
-type handler struct {
+type Handler struct {
 	svc *Service
 }
 
-func NewHandler(svc *Service) *handler {
-	return &handler{svc}
+func NewHandler(svc *Service) *Handler {
+	return &Handler{svc}
 }
 
-func (h *handler) ListSeats(w http.ResponseWriter, r *http.Request) {
-	movieId := r.PathValue("movieId") // gets id from path variable
-	bookings := h.svc.ListBookings(movieId)
+type seatInfo struct {
+	SeatID string `json:"seat_id"`
+	UserID string `json:"user_id"`
+	Booked bool   `json:"booked"`
+}
+
+func (h *Handler) ListSeats(w http.ResponseWriter, r *http.Request) {
+	movieID := r.PathValue("movieID") // gets id from path variable
+	bookings := h.svc.ListBookings(movieID)
 
 	seats := make([]seatInfo, 0, len(bookings))
 	for _, b := range bookings {
@@ -29,8 +38,32 @@ func (h *handler) ListSeats(w http.ResponseWriter, r *http.Request) {
 	utils.WriteJSON(w, http.StatusOK, seats)
 }
 
-type seatInfo struct {
-	SeatID string `json:"seat_id"`
-	UserID string `json:"user_id"`
-	Booked bool   `json:"booked"`
+func (h *Handler) HoldSeat(w http.ResponseWriter, r *http.Request) {
+	movieID := r.PathValue("movieID")
+	seatID := r.PathValue("seatID")
+
+	var req HoldRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Println(err)
+		return
+	}
+
+	data := Booking{
+		MovieID: movieID,
+		SeatID:  seatID,
+		UserID:  req.UserID,
+	}
+
+	session, err := h.svc.Book(data)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	utils.WriteJSON(w, http.StatusCreated, HoldResponse{
+		SeatID:    seatID,
+		MovieID:   session.MovieID,
+		SessionID: session.ID,
+		ExpiresAt: session.ExpiresAt.Format(time.RFC3339),
+	})
 }

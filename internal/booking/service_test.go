@@ -31,7 +31,7 @@ func TestConcurrentBooking_ExactlyOneWins(t *testing.T) {
 		go func(userNum int) {
 			defer wg.Done() // ensures that attempt is marked finished when the function returns
 
-			err := svc.Book(Booking{
+			_, err := svc.Book(Booking{
 				MovieID: "screen-1",
 				SeatID:  "A1",
 				UserID:  uuid.New().String(),

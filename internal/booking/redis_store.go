@@ -29,21 +29,15 @@ func NewRedisStore(rdb *redis.Client) *RedisStore {
 	return &RedisStore{rdb: rdb}
 }
 
-// sessionKey builds the reverse-lookup key for a session.
-// will use this to fetch the session on redis
-func SessionKey(id string) string {
-	return fmt.Sprintf("session:%s", id)
-}
-
-func (s *RedisStore) Book(b Booking) error {
+func (s *RedisStore) Book(b Booking) (Booking, error) {
 	session, err := s.hold(b)
 	if err != nil {
-		return err
+		return Booking{}, err
 	}
 
 	log.Printf("Session booked %v", session)
 
-	return nil
+	return session, nil
 }
 
 // bulk of redis implementation
@@ -86,6 +80,12 @@ func (s *RedisStore) hold(b Booking) (Booking, error) {
 	}, nil
 }
 
+// sessionKey builds the reverse-lookup key for a session.
+// will use this to fetch the session on redis
+func SessionKey(id string) string {
+	return fmt.Sprintf("session:%s", id)
+}
+
 // e.g bookings := store.ListBookings("screen-1")
 func (s *RedisStore) ListBookings(movieId string) []Booking {
 	pattern := fmt.Sprintf("seat:%s:*", movieId) // pattern to match all seats for the given movie (seat:screen-1:*)
@@ -111,7 +111,7 @@ func (s *RedisStore) ListBookings(movieId string) []Booking {
 			continue
 		}
 
-		sessions = append(sessions, session) // append the session to the result list
+		sessions = append(sessions, session)
 	}
 
 	return sessions
