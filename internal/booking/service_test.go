@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"cinema-seat-booking/internal/adapters/redis"
+	"github.com/octaviookumu/cinema-seat-booking/internal/adapters/redis"
 
 	"github.com/google/uuid"
 )
@@ -24,14 +24,14 @@ func TestConcurrentBooking_ExactlyOneWins(t *testing.T) {
 
 	wg.Add(numGoroutines) // tell the wait group how many goroutines to expect
 
-	// start one goroutine per attempt
+	// start one goroutine per attempt. A goroutine is a lightweight task that Go can run concurrently with other tasks.
 	for i := range numGoroutines {
 
 		// Each goroutine tries to book the same seat, A1, for a unique user ID
 		go func(userNum int) {
 			defer wg.Done() // ensures that attempt is marked finished when the function returns
 
-			err := svc.Book(Booking{
+			_, err := svc.Book(Booking{
 				MovieID: "screen-1",
 				SeatID:  "A1",
 				UserID:  uuid.New().String(),

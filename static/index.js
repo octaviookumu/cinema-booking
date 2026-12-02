@@ -72,8 +72,11 @@ export function init() {
     releaseActiveSession();
     selectedMovie = movie;
     renderMovies();
-    document.getElementById("mainContent").style.display = "flex";
+    const mainContent = document.getElementById("mainContent");
+    mainContent.style.display = "flex";
+    mainContent.style.flexDirection = "column";
     document.getElementById("checkoutArea").innerHTML = "";
+    document.getElementById("checkoutArea").style.margin = "auto";
     fetchSeats();
     startPolling();
   }
@@ -206,7 +209,7 @@ export function init() {
       escapeHtml(activeSession.seatID) +
       "</div>" +
       '<div class="checkout-info"><span>Movie:</span> ' +
-      escapeHtml(activeSession.movieID) +
+      escapeHtml(activeSession.title) +
       "</div>" +
       '<div class="checkout-info"><span>Session:</span> ' +
       activeSession.sessionID.slice(0, 8) +
